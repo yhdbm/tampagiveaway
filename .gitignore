@@ -10,3 +10,4 @@ media/
 .venv/
 venv/
 staticfiles/
+!seed_data/media/
