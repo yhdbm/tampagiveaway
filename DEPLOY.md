@@ -44,7 +44,7 @@ En tu computadora todo sigue funcionando igual que antes (`python manage.py runs
 
 - No subas `db.sqlite3`, `media/` ni un `.env` real a GitHub (ya están en `.gitignore`).
 - No pongas más de **una réplica** del servicio: la base SQLite y las fotos viven en un solo Volume.
-- La base de datos de tu computadora (`db.sqlite3`) **no se sube**: el sitio en Railway empieza vacío.
+- La base de tu computadora (`db.sqlite3`) **no se sube**. En su lugar va `seed_data/`, una exportación limpia que se carga una sola vez en la primera ejecución: categorías, usuarios (solo nombre), artículos y fotos. **Sin** llaves, mensajes, corazones, administradores ni artículos cancelados. Cada usuario recibe una llave nueva; mírala en la pestaña **Admin** y entrégasela (o usa «Cambiar llave»). Para regenerar la exportación: `python manage.py export_clean`.
 
 ## Variables, resumen
 

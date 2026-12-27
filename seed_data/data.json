@@ -1,0 +1,121 @@
+[
+ {
+  "model": "marketplace.category",
+  "pk": 8,
+  "fields": {
+   "name": "Deportes y aire libre"
+  }
+ },
+ {
+  "model": "marketplace.category",
+  "pk": 2,
+  "fields": {
+   "name": "Electrónicos"
+  }
+ },
+ {
+  "model": "marketplace.category",
+  "pk": 7,
+  "fields": {
+   "name": "Herramientas y jardín"
+  }
+ },
+ {
+  "model": "marketplace.category",
+  "pk": 5,
+  "fields": {
+   "name": "Hogar y cocina"
+  }
+ },
+ {
+  "model": "marketplace.category",
+  "pk": 9,
+  "fields": {
+   "name": "Juguetes y juegos"
+  }
+ },
+ {
+  "model": "marketplace.category",
+  "pk": 6,
+  "fields": {
+   "name": "Libros y películas"
+  }
+ },
+ {
+  "model": "marketplace.category",
+  "pk": 1,
+  "fields": {
+   "name": "Muebles"
+  }
+ },
+ {
+  "model": "marketplace.category",
+  "pk": 4,
+  "fields": {
+   "name": "Niños y bebés"
+  }
+ },
+ {
+  "model": "marketplace.category",
+  "pk": 10,
+  "fields": {
+   "name": "Otros"
+  }
+ },
+ {
+  "model": "marketplace.category",
+  "pk": 3,
+  "fields": {
+   "name": "Ropa"
+  }
+ },
+ {
+  "model": "marketplace.identity",
+  "pk": 3,
+  "fields": {
+   "name": "Yoel",
+   "created": "2026-12-21T23:44:21.265Z"
+  }
+ },
+ {
+  "model": "marketplace.identity",
+  "pk": 15,
+  "fields": {
+   "name": "Idelsy",
+   "created": "2026-12-21T23:58:09.349Z"
+  }
+ },
+ {
+  "model": "marketplace.identity",
+  "pk": 39,
+  "fields": {
+   "name": "Locota",
+   "created": "2026-12-22T00:54:29.462Z"
+  }
+ },
+ {
+  "model": "marketplace.item",
+  "pk": 2,
+  "fields": {
+   "owner": 3,
+   "category": 1,
+   "title": "Espejos",
+   "description": "Espejo grande para bano o cocina. Sin marco.",
+   "condition": "good",
+   "area": "Tampa",
+   "status": "requested",
+   "approved": true,
+   "cancelled": false,
+   "cancelled_at": null,
+   "created": "2026-12-21T23:44:21.270Z"
+  }
+ },
+ {
+  "model": "marketplace.itemimage",
+  "pk": 4,
+  "fields": {
+   "item": 2,
+   "image": "items/2026/12/b73ec5f714524feabe55da1490221713.jpg"
+  }
+ }
+]
