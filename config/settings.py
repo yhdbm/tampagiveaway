@@ -10,28 +10,60 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import os
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
+# ---- Entorno ---------------------------------------------------------------------------------
+# En Railway se activa solo el modo producción (RAILWAY_* existe). En tu computadora todo sigue igual.
+# Todo lo que cambia entre local y producción se configura con VARIABLES DE ENTORNO (ver DEPLOY.md).
+def env(name, default=''):
+    return os.environ.get(name, default).strip()
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-rgibqm)$vxgzn#yyyuz&!0maqpobm5_uun(%%)+y$e=0s$$53q'
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+def env_list(name):
+    return [x.strip() for x in env(name).split(',') if x.strip()]
 
-ALLOWED_HOSTS = ['localhost', '127.0.0.1', '[::1]', '192.168.1.172']
 
-# Dirección COMPLETA, con puerto, que copia el botón «Compartir». Debe ser la que otras personas usan para
-# llegar a este servidor (localhost/127.0.0.1 solo funcionan en esta computadora). Sin barra final.
-# Si está vacía, se usa la dirección con la que se abrió la página (también con su puerto).
-# Cuando el sitio se publique con su dominio real, cámbiala por ese dominio (o déjala vacía).
-SHARE_BASE_URL = 'http://192.168.1.172:8001'
+ON_RAILWAY = any(k.startswith('RAILWAY_') for k in os.environ)
+DEBUG = env('DJANGO_DEBUG', '0' if ON_RAILWAY else '1') == '1'
+
+SECRET_KEY = env('SECRET_KEY') or env('DJANGO_SECRET_KEY')
+if not SECRET_KEY:
+    if ON_RAILWAY or not DEBUG:
+        raise ImproperlyConfigured('Falta la variable de entorno SECRET_KEY (ver DEPLOY.md).')
+    SECRET_KEY = 'django-insecure-solo-para-desarrollo-local'  # nunca se usa en producción
+
+RAILWAY_DOMAIN = env('RAILWAY_PUBLIC_DOMAIN')  # p. ej. tampagiveaway-production.up.railway.app
+
+ALLOWED_HOSTS = ['localhost', '127.0.0.1', '[::1]', '192.168.1.172'] + env_list('ALLOWED_HOSTS')
+CSRF_TRUSTED_ORIGINS = env_list('CSRF_TRUSTED_ORIGINS')
+if RAILWAY_DOMAIN:
+    ALLOWED_HOSTS.append(RAILWAY_DOMAIN)
+    CSRF_TRUSTED_ORIGINS.append(f'https://{RAILWAY_DOMAIN}')
+for host in env_list('CUSTOM_DOMAINS'):  # dominio propio, sin https://, separados por coma
+    ALLOWED_HOSTS.append(host)
+    CSRF_TRUSTED_ORIGINS.append(f'https://{host}')
+
+# Dirección COMPLETA que copia el botón «Compartir» (sin barra final). Orden: variable SHARE_BASE_URL,
+# luego el primer dominio propio, luego el dominio de Railway; en local, la IP de pruebas.
+_custom = env_list('CUSTOM_DOMAINS')
+SHARE_BASE_URL = (env('SHARE_BASE_URL')
+                  or (f'https://{_custom[0]}' if _custom else '')
+                  or (f'https://{RAILWAY_DOMAIN}' if RAILWAY_DOMAIN else '')
+                  or 'http://192.168.1.172:8001')
+
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')  # Railway termina el HTTPS delante
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = int(env('HSTS_SECONDS', '0'))  # súbelo (p. ej. 31536000) cuando todo funcione
+    SECURE_CONTENT_TYPE_NOSNIFF = True
 
 
 # Application definition
@@ -48,6 +80,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',  # sirve /static/ en producción
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -82,12 +115,14 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
-}
+# Datos persistentes: en Railway, monta un Volume y pon DATA_DIR=/data (guarda la base y las fotos).
+# Si defines DATABASE_URL (p. ej. el Postgres de Railway) se usa esa base en lugar de SQLite.
+DATA_DIR = Path(env('DATA_DIR')) if env('DATA_DIR') else BASE_DIR
+if env('DATABASE_URL'):
+    import dj_database_url
+    DATABASES = {'default': dj_database_url.parse(env('DATABASE_URL'), conn_max_age=600)}
+else:
+    DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': DATA_DIR / 'db.sqlite3'}}
 
 
 # Password validation
@@ -125,19 +160,30 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
+}
 
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+# Por ahora el sitio no envía correos: en local se imprimen en la consola; en producción se descartan.
+# Cuando se conecte un servicio de correo (ver DEPLOY.md) se cambia aquí.
+if DEBUG:
+    MAILERS = {'default': {'BACKEND': 'django.core.mail.backends.console.EmailBackend'}}
+else:  # SMTP (en Railway solo funciona en plan Pro; con un servicio por API se cambia el BACKEND)
+    MAILERS = {'default': {
+        'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+        'OPTIONS': {'host': env('EMAIL_HOST', 'localhost'), 'port': int(env('EMAIL_PORT', '587')),
+                    'username': env('EMAIL_HOST_USER'), 'password': env('EMAIL_HOST_PASSWORD'),
+                    'use_tls': env('EMAIL_USE_TLS', '1') == '1'},
+    }}
 
 MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_ROOT = DATA_DIR / 'media'
 
 STATICFILES_DIRS = [BASE_DIR / 'static']
 
