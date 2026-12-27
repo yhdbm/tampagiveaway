@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}Mi llave · Tampa GiveAway{% endblock %}
+{% block content %}
+<h1>🔑 Mi llave</h1>
+{% if new_item %}
+  <div class="flash success"><strong>¡Enviado!</strong> «{{ new_item.title }}» está <b>en revisión</b>: se publicará cuando el administrador lo apruebe. Como era tu primera vez, creamos tu llave personal.
+  <br><a href="{{ new_item.get_absolute_url }}">Ver mi artículo →</a></div>
+{% endif %}
+{% if request.identity %}
+  {% if request.identity.has_profile %}
+    <p class="whoami">👤 <b>{{ request.identity.name }}</b> <span class="lockbadge" title="Solo el administrador puede cambiarlo">🔒 nombre permanente</span></p>
+  {% else %}
+    <div class="flash error">Esta llave todavía no tiene nombre. Ponlo para poder guardar corazones y escribir mensajes. <b>Después no podrás cambiarlo</b> (solo el administrador).</div>
+    <form method="post" action="{% url 'profile' %}" class="form">{% csrf_token %}<input type="hidden" name="next" value="{% url 'identity' %}">{{ form.as_p }}<button class="btn block">Guardar nombre</button></form>
+  {% endif %}
+
+  <div class="keycard">
+    <span class="muted">Tu llave</span>
+    <code id="key">{{ request.identity.key }}</code>
+    <button class="btn" type="button" id="copy">Copiar</button>
+  </div>
+
+  <div class="tipbox">
+    <h3>📲 Envíate tu llave ahora</h3>
+    <p>Es lo más importante: si borras los datos del navegador o cambias de teléfono, <b>solo con esta llave</b> recuperas tus publicaciones, tus mensajes y tu nombre. Pulsa <b>Copiar</b> y envíatela a ti mismo en un mensaje, por el medio que uses, y déjala guardada en ese chat.</p>
+    <p class="muted small">No la compartas con nadie más: quien tenga la llave puede actuar como tú.</p>
+  </div>
+
+  <div class="bkbox" id="bk"><h3>🛡️ Respaldo en este navegador</h3>
+    <p class="bk-head" id="bk-head">Comprobando…</p>
+    <ul id="bk-list" class="bk-list"></ul>
+    <p class="muted small">La llave se guarda en tres sitios del navegador (cookie, almacenamiento local y base de datos del navegador). Si borras uno, se recupera desde los otros. Solo se pierde si borras <b>todos los datos del sitio</b> o usas una ventana privada; para eso está el mensaje a ti mismo.</p>
+  </div>
+
+  <form method="post" id="forget-form">{% csrf_token %}
+    <input type="hidden" name="action" value="forget"><button class="btn alt">Olvidar llave en este navegador</button></form>
+  <h2>Usar otra llave</h2>
+{% else %}
+  <div id="retired" class="tipbox" hidden>
+    <h3>🔑 El administrador cambió tu llave</h3>
+    <p>La llave que este navegador tenía guardada <b>ya no es válida</b> y no se puede volver a registrar. Pídele al administrador tu llave nueva y pégala abajo, en <b>«Ya tengo una llave»</b>. Tus publicaciones, mensajes y corazones se conservan.</p>
+  </div>
+  <div id="lost" class="tipbox" hidden>
+    <h3>⚠️ Este navegador guardó una llave que el servidor ya no reconoce</h3>
+    <p>Llave guardada: <code id="lost-key"></code></p>
+    <p>Puede pasar si la base de datos del servidor se reinició o se borró. Tus publicaciones anteriores pueden haberse perdido, pero <b>puedes volver a registrar esta misma llave</b> con tu nombre y seguir usándola (y la copia que te enviaste seguirá sirviendo).</p>
+    <form id="lost-form" class="form"><p><label for="lost-name">Tu nombre (después no podrás cambiarlo)</label><input id="lost-name" maxlength="60" required autocomplete="name"></p>
+      <button class="btn block">Volver a registrar esta llave</button><span id="lost-err" class="kstat bad" role="alert"></span></form>
+  </div>
+  <p>Aún no tienes llave. <b>Se crea la primera vez que publiques algo o guardes un corazón</b>, y te pedimos solo un nombre (que después <b>no se podrá cambiar</b>); no necesitas cuenta ni contraseña. Al crearla te recomendaremos enviártela a ti mismo en un mensaje.</p>
+  <h2>Ya tengo una llave</h2>
+{% endif %}
+
+<form method="post" class="form" id="enter-form">{% csrf_token %}<input type="hidden" name="action" value="enter">
+  <p><label for="k">Escribe o pega tu llave</label>
+    <input id="k" name="key" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" required>
+    <span id="kstat" class="kstat" role="status" aria-live="polite"></span></p>
+  <button class="btn block" id="kbtn">Entrar con esta llave</button></form>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  // Respaldo: estado de los 3 sitios + recuperación
+  function renderBackup(s) {
+    const head = $('bk-head'), list = $('bk-list'); if (!head || !list || !window.tgaKeep) return;
+    window.tgaKeep.status().then(st => {
+      const rows = [[st.cookie, 'Cookie del navegador'], [st.local, 'Almacenamiento local'], [st.idb, 'Base de datos del navegador (IndexedDB)'],
+        [st.persisted, st.persisted === null ? 'Protección contra borrado automático: no disponible en este navegador' : 'Protección contra borrado automático (almacenamiento persistente)']];
+      list.innerHTML = rows.map(([ok, t]) => '<li class="' + (ok ? 'ok' : (ok === null ? '' : 'no')) + '">' + (ok ? '✓' : (t.includes('no disponible') ? '–' : '✗')) + ' ' + t + '</li>').join('');
+      const n = [st.cookie, st.local, st.idb].filter(Boolean).length;
+      head.textContent = n === 3 ? '✅ Tu llave está respaldada en 3 sitios' : (n >= 1 ? '⚠️ Respaldo parcial: se completará al recargar' : '❌ Sin respaldo');
+    });
+  }
+  const lost = $('lost');
+  function renderLost(key) {
+    if (!lost) return; lost.hidden = false; $('lost-key').textContent = key;
+    $('lost-form').onsubmit = async e => {
+      e.preventDefault(); $('lost-err').textContent = '';
+      const r = await tgaKeep.post('{% url "key_recreate" %}', {key, name: $('lost-name').value});
+      const d = await r.json().catch(() => ({}));
+      if (d.ok) { sessionStorage.removeItem('tga_lost'); sessionStorage.removeItem('tga_try'); location.reload(); }
+      else $('lost-err').textContent = d.error || 'No se pudo registrar la llave.';
+    };
+  }
+  function onState(s) {
+    if (s.kind === 'saved') renderBackup(s); if (s.kind === 'lost') renderLost(s.key);
+    if (s.kind === 'retired' && $('retired')) { $('retired').hidden = false; if ($('lost')) $('lost').hidden = true; }
+  }
+  if (window.tgaKeep && tgaKeep.state) onState(tgaKeep.state); else document.addEventListener('tga:state', e => onState(e.detail));
+
+  // olvidar la llave: se borra también el respaldo (si no, se recuperaría sola)
+  const fg = $('forget-form');
+  if (fg) fg.addEventListener('submit', async e => {
+    if (fg.dataset.ok) return;
+    e.preventDefault();
+    if (!confirm('Si no guardaste tu llave, perderás el acceso a tus publicaciones desde este navegador. ¿Continuar?')) return;
+    if (window.tgaKeep) await tgaKeep.clear();
+    fg.dataset.ok = '1'; fg.submit();
+  });
+
+  // copiar / compartir
+  const b = $('copy');
+  if (b) b.onclick = async () => { try { await navigator.clipboard.writeText($('key').textContent); b.textContent = '¡Copiada!' } catch (e) { window.getSelection().selectAllChildren($('key')) } };
+
+  // al escribir o pegar la llave: formatea y recupera el nombre asociado
+  const inp = $('k'), st = $('kstat'), btn = $('kbtn'), form = $('enter-form');
+  const norm = v => v.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const fmt = v => norm(v).slice(0, 16).replace(/(.{4})(?=.)/g, '$1-');
+  let timer, seq = 0;
+  inp.addEventListener('input', () => {
+    inp.value = fmt(inp.value);
+    st.className = 'kstat'; st.textContent = ''; btn.textContent = 'Entrar con esta llave';
+    clearTimeout(timer); const my = ++seq;
+    if (norm(inp.value).length < 16) return;
+    timer = setTimeout(async () => {
+      const fd = new FormData(); fd.append('key', inp.value);
+      fd.append('csrfmiddlewaretoken', form.querySelector('[name=csrfmiddlewaretoken]').value);
+      try {
+        const r = await fetch('{% url "key_lookup" %}', {method: 'POST', body: fd, headers: {'X-Requested-With': 'fetch'}, credentials: 'same-origin'});
+        const d = await r.json(); if (my !== seq) return;
+        if (r.status === 429) { st.className = 'kstat bad'; st.textContent = 'Demasiados intentos. Espera un minuto.'; return; }
+        if (!d.found) { st.className = 'kstat bad'; st.textContent = '✗ No encontramos esa llave. Revisa que esté completa.'; return; }
+        st.className = 'kstat good';
+        if (d.name) { st.textContent = '✓ Esta llave es de ' + d.name; btn.textContent = 'Entrar como ' + d.name; }
+        else { st.textContent = '✓ Llave válida (todavía sin nombre)'; }
+      } catch (e) { /* sin red: se podrá entrar igual con el botón */ }
+    }, 250);
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Tus datos · Tampa GiveAway{% endblock %}
+{% block content %}<h1>🔑 Crea tu llave</h1>
+<p class="muted">Para guardar corazones y escribir mensajes necesitamos tu nombre. Se crea tu llave personal; no hay cuenta ni contraseña. Los mensajes son privados y pasan por cada artículo. <b>El nombre no se podrá cambiar después</b>; solo el administrador puede hacerlo.</p>
+<form method="post" class="form">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">{{ form.as_p }}<button class="btn block">Continuar</button></form>
+{% endblock %}
+

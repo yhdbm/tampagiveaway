@@ -1,0 +1,16 @@
+{% load marketplace_tags static %}<div class="card{% if item.status == "disabled" %} is-disabled{% endif %}{% if not item.approved %} is-pending{% endif %}{% if item.cancelled %} is-cancelled{% endif %}">
+  <a class="cardlink" href="{{ item.get_absolute_url }}">
+    <div class="thumb">
+      {% with c=item.cover %}{% if c %}<img src="{{ c.image.url }}" alt="" loading="lazy">{% else %}<div class="noimg">📦</div>{% endif %}{% endwith %}
+      {% if item.cancelled %}<span class="badge cancelled">⛔ Cancelado</span>{% elif not item.approved %}<span class="badge pending" title="Esperando la aprobación del administrador"><span class="lupa" aria-hidden="true">🔍</span> En revisión</span>{% elif item.status != "available" %}<span class="badge st-{{ item.status }}">{{ item.get_status_display }}</span>{% endif %}{% with n=unread_by_item|get_item:item.pk %}{% if n %}<span class="newbadge on-card" title="Mensajes no leídos"><img src="{% static 'img/unread.gif' %}" alt="No leído" width="22" height="22"> {{ n }}</span>{% endif %}{% endwith %}
+    </div>
+    <div class="body"><h3>{{ item.title }}</h3><p class="muted">{{ item.category }} · {{ item.area }}</p></div>
+  </a>
+  {% if item.is_live and not request.identity or item.is_live and request.identity.pk != item.owner_id %}{% if item.status != "disabled" or item.pk in interested_ids %}
+  <form method="post" action="{% url 'toggle_interest' item.pk %}" class="heart-form js-heart">{% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <button class="heart-btn {% if item.pk in interested_ids %}on{% endif %}" aria-pressed="{% if item.pk in interested_ids %}true{% else %}false{% endif %}" aria-label="Me interesa" title="Me interesa">♥</button>
+  </form>
+  {% endif %}{% endif %}
+</div>
+

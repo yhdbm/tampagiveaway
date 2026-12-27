@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Buscar</h1>
+{% if admin_mode %}<div class="adminbar" role="tablist" aria-label="Vista de administrador">
+  <span class="muted">⚙ Administrador:</span>
+  <a class="chip {% if ver == 'pendientes' %}on{% endif %}" href="?ver=pendientes">🔍 Pendientes ({{ pending_n }})</a>
+  <a class="chip {% if ver == 'todos' %}on{% endif %}" href="?ver=todos">Todos</a>
+  <a class="chip {% if ver == 'cancelados' %}on{% endif %}" href="?ver=cancelados">⛔ Cancelados ({{ cancelled_n }})</a>
+</div>{% endif %}
+<form method="get" class="filters">
+  {% if admin_mode %}<input type="hidden" name="ver" value="{{ ver }}">{% endif %}
+  <input type="search" name="q" value="{{ q }}" placeholder="Busca un artículo o una zona…">
+  <div class="chips">
+    <a class="chip {% if not cat %}on{% endif %}" href="?q={{ q|urlencode }}{% if admin_mode %}&ver={{ ver }}{% endif %}">Todo</a>
+    {% for c in categories %}<a class="chip {% if cat == c.id|stringformat:'s' %}on{% endif %}" href="?q={{ q|urlencode }}&category={{ c.id }}{% if admin_mode %}&ver={{ ver }}{% endif %}">{{ c.name }}</a>{% endfor %}
+  </div>
+  <label class="chk"><input type="checkbox" name="solo" value="1" {% if solo %}checked{% endif %} onchange="this.form.submit()"> Solo disponibles</label>
+  {% if cat %}<input type="hidden" name="category" value="{{ cat }}">{% endif %}
+</form>
+<div class="grid">
+{% for item in items %}{% include "marketplace/_card.html" %}
+{% empty %}<p class="empty">{% if admin_mode and ver == 'pendientes' %}No hay artículos pendientes de aprobar. 🎉 <a href="?ver=todos">Ver todos</a>{% elif admin_mode and ver == 'cancelados' %}No hay artículos cancelados.{% else %}No encontramos nada. <a href="{% url 'item_create' %}">¡Ofrece algo!</a>{% endif %}</p>{% endfor %}
+</div>
+{% endblock %}

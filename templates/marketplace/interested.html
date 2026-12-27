@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}<h1>Me interesan</h1>
+<div class="grid">
+{% for item in items %}{% include "marketplace/_card.html" %}
+{% empty %}<p class="empty">Aún no has guardado nada. Toca «♡ Me interesa» en un artículo y aparecerá aquí.</p>{% endfor %}
+</div>{% endblock %}

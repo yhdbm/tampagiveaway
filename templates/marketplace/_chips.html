@@ -1,0 +1,2 @@
+{% load static %}{% for c in threads %}<button type="button" class="chip-p" data-open="dlg-c{{ c.pk }}" data-chip="c{{ c.pk }}" data-unread="{{ c.new_count }}" title="Abrir conversación con {{ c.other.name|default:'Alguien' }}">
+  <span class="av">{{ c.other.name|default:"?"|slice:":1"|upper }}</span><span class="nm">{{ c.other.name|default:"Alguien" }}</span>{% if c.new_count %}<span class="newbadge"><img src="{% static 'img/unread.gif' %}" alt="No leído" width="18" height="18"> <span class="n">{{ c.new_count }}</span></span>{% endif %}</button>{% endfor %}

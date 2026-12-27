@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}<h1>{{ title }}</h1>
+<p class="muted">Todo en Tampa GiveAway es gratis. No necesitas cuenta: la primera vez que publiques se crea tu llave.</p>
+<form method="post" enctype="multipart/form-data" class="form">{% csrf_token %}
+  {{ form.non_field_errors }}
+  {% if images %}
+  <div class="fld"><label>Fotos actuales <span class="muted">(marca las que quieras quitar)</span></label>
+    <div class="thumbs">{% for im in images %}<label class="th"><img src="{{ im.image.url }}" alt=""><span><input type="checkbox" name="delete_images" value="{{ im.pk }}"> Quitar</span></label>{% endfor %}</div></div>
+  {% endif %}
+  {% for f in form %}{% if f.name != "name" %}<p>{{ f.label_tag }}{{ f }}{% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}{{ f.errors }}</p>
+    {% if f.name == "images" %}<div id="preview" class="thumbs"></div>{% endif %}{% endif %}{% endfor %}
+  {% if form.need_profile %}<fieldset class="profile"><legend>🔑 Tu llave</legend>
+    <p class="muted">Al publicar se crea tu llave personal. Solo necesitamos un nombre. Los mensajes entre personas son privados y pasan por cada artículo. <b>El nombre no se podrá cambiar después</b> (solo el administrador).</p>
+    {% for f in form %}{% if f.name == "name" %}<p>{{ f.label_tag }}{{ f }}{% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}{{ f.errors }}</p>{% endif %}{% endfor %}
+  </fieldset>{% endif %}
+  {% if not editing %}<p class="muted review-note"><span class="lupa" aria-hidden="true">🔍</span> Los artículos nuevos los revisa el administrador antes de publicarse. Mientras tanto solo tú los verás.</p>
+  <button class="btn block">Enviar al administrador para aprobación</button>{% else %}<button class="btn block">Guardar</button>{% endif %}
+</form>
+<script>
+const inp=document.querySelector('input[type=file]'),pv=document.getElementById('preview');
+inp.addEventListener('change',()=>{pv.innerHTML='';[...inp.files].forEach(f=>{const i=new Image();i.src=URL.createObjectURL(f);i.className='pv';pv.appendChild(i)})});
+</script>
+{% endblock %}
+
+

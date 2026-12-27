@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ item.title }}{% endblock %}
+{% block mainclass %}item-page{% endblock %}
+{% block content %}
+{% with off=item.status|stringformat:"s" %}
+<article class="detail {% if off == 'disabled' %}is-off{% endif %}" id="itemhead">
+  {% if item.images.all %}
+    <div class="gallery">{% for im in item.images.all %}<img src="{{ im.image.url }}" alt="Foto {{ forloop.counter }} de {{ item.title }}">{% endfor %}</div>
+  {% else %}<div class="noimg big">📦</div>{% endif %}
+  <div class="info">
+    {% if item.cancelled %}<div class="pendnote cancelnote" role="status"><span class="xl" aria-hidden="true">⛔</span><div><b>Cancelado</b><br>Cancelado por el administrador el {{ item.cancelled_at|date:"j \d\e F, Y · g:i a" }}. Sus datos se conservan, pero nadie más puede verlo.</div></div>
+    {% elif not item.approved %}<div class="pendnote" role="status"><span class="lupa xl" aria-hidden="true">🔍</span><div><b>En revisión</b><br>{% if is_admin %}Pendiente de tu aprobación. Mientras no lo apruebes, solo su dueño y tú lo ven.{% else %}El administrador aún no ha aprobado este artículo. Mientras tanto solo tú puedes verlo; cuando lo apruebe aparecerá en la búsqueda y podrán escribirte.{% endif %}</div></div>{% endif %}
+    <h1>{{ item.title }}</h1>
+    <p><span class="tag free">GRATIS</span> <span class="tag st-{{ item.status }}">{{ item.get_status_display }}</span></p>
+    <p class="muted">{{ item.category }} · {{ item.get_condition_display }} · 📍 {{ item.area }}<br>{% if item.owner.name %}Ofrece <b>{{ item.owner.name }}</b> · {% endif %}Publicado el {{ item.created|date:"j \d\e F, Y" }}</p>
+    <p>{{ item.description|linebreaksbr }}</p>
+    {% if is_admin %}
+    <section class="review" aria-label="Datos para la revisión">
+      <h2>{% if item.cancelled %}⛔ Datos del artículo cancelado{% elif item.approved %}⚙️ Datos del artículo (administrador){% else %}🔍 Datos para la revisión{% endif %}</h2>
+      <dl>
+        <dt>Título</dt><dd>{{ item.title }}</dd>
+        <dt>Descripción</dt><dd>{{ item.description|linebreaksbr }}</dd>
+        <dt>Categoría</dt><dd>{{ item.category }}</dd>
+        <dt>Condición</dt><dd>{{ item.get_condition_display }}</dd>
+        <dt>Zona de recogida</dt><dd>{{ item.area }}</dd>
+        <dt>Estado</dt><dd>{{ item.get_status_display }}</dd>
+        <dt>Publicado por</dt><dd><b>{{ item.owner.name|default:"(sin nombre)" }}</b> · {{ item.owner.items.count }} artículo{{ item.owner.items.count|pluralize }} en total</dd>
+        <dt>Enviado</dt><dd>{{ item.created|date:"j \d\e F, Y · g:i a" }}</dd>
+        <dt>Fotos</dt><dd>{{ item.images.all|length }}{% if not item.images.all %} <span class="warnx">⚠ sin fotos</span>{% endif %}</dd>
+      </dl>
+      {% if item.cancelled %}
+      <form method="post" action="{% url 'item_restore' item.pk %}">{% csrf_token %}
+        <button class="btn block approve">↩ Restaurar (queda pendiente de aprobación)</button></form>
+      {% else %}
+      {% if not item.approved %}<form method="post" action="{% url 'item_approve' item.pk %}">{% csrf_token %}
+        <button class="btn block approve">✔ Aprobar publicación</button></form>{% endif %}
+      <form method="post" action="{% url 'item_cancel' item.pk %}" class="js-cancel">{% csrf_token %}
+        <button class="btn block cancelbtn">⛔ Cancelar este artículo</button></form>
+      {% endif %}
+      <p class="muted"><a href="{% url 'admin:marketplace_item_change' item.pk %}">Editar o eliminar en administración →</a></p>
+    </section>
+    {% endif %}
+    {% if off == 'disabled' %}<p class="offnote">🚫 Artículo deshabilitado. Ya no admite mensajes ni cambios de estado; solo el administrador puede reactivarlo.</p>{% endif %}
+    {% if is_owner %}
+      <div class="row">
+        <a class="btn" href="{% url 'item_edit' item.pk %}">Editar</a>
+        {% if off != 'disabled' %}<form method="post" action="{% url 'item_set_status' item.pk %}" class="row st-form">{% csrf_token %}
+          {% include "marketplace/_status_checks.html" %}<button class="btn alt">Cambiar estado</button></form>{% endif %}
+        <a class="btn danger" href="{% url 'item_delete' item.pk %}">Eliminar</a>
+      </div>
+    {% elif item.is_live and off != 'disabled' or item.is_live and is_interested %}
+      <form method="post" action="{% url 'toggle_interest' item.pk %}">{% csrf_token %}
+        <button class="btn {% if is_interested %}alt{% endif %} block">{% if is_interested %}♥ Guardado · toca para quitar{% else %}♡ Me interesa{% endif %}</button></form>
+    {% endif %}
+  </div>
+</article>
+
+<div id="minibar" class="minibar {% if off == 'disabled' %}off{% endif %}">
+  <div class="mini-row" role="button" tabindex="0" aria-label="Volver arriba, a las fotos del artículo">
+    {% with c=item.cover %}{% if c %}<img src="{{ c.image.url }}" alt="">{% else %}<span class="mini-ph">📦</span>{% endif %}{% endwith %}
+    <div class="mini-t"><strong>{{ item.title }}</strong><span class="tag st-{{ item.status }}">{{ item.get_status_display }}</span></div>
+    <span class="mini-up" aria-hidden="true">↑</span>
+  </div>
+  {% if threads and is_owner %}<div class="chips-row mini-chips" role="list" aria-label="Conversaciones de este artículo">{% include "marketplace/_chips.html" %}</div>{% endif %}
+</div>
+
+{% if item.is_live %}<section id="chat" class="chat">
+  <h2>💬 {% if is_owner %}Conversaciones privadas{% else %}Mensajes con el dueño{% endif %}</h2>
+  <p class="muted lock">🔒 Privado: solo lo ven {% if is_owner %}tú y cada persona que te escribe{% else %}tú y {{ item.owner.name|default:"el dueño" }}{% endif %}, y únicamente desde este artículo.</p>
+  {% if off == 'disabled' %}<p class="offnote">🚫 Conversación cerrada: el artículo está deshabilitado. Puedes releer los mensajes, pero ya no se puede escribir.</p>{% endif %}
+
+  {% if threads and is_owner %}<p class="muted tip">Toca una persona para abrir la conversación ({{ threads|length }}).</p>
+  <div class="chips-row" role="list">{% include "marketplace/_chips.html" %}</div>{% endif %}
+
+  {% if not is_owner %}{% for c in threads %}
+  <div class="thread-inline" id="c{{ c.pk }}" data-read-url="{% url 'mark_read' item.pk c.pk %}" data-csrf="{{ csrf_token }}">
+    <div class="bubbles inline">
+      {% for m in c.msgs %}{% if m.is_system %}<div class="sysmsg {% if m.is_new %}fresh{% endif %}">ℹ️ {{ m.body }} · <small>{{ m.created|date:"j M, g:i a" }}</small>{% if m.is_new %} <span class="unread-flag"><img src="{% static 'img/unread.gif' %}" alt="" width="18" height="18"> No leído</span>{% endif %}</div>
+      {% else %}<div class="bubble {% if m.mine %}mine{% else %}theirs{% endif %} {% if m.is_new %}fresh{% endif %}">
+        <p>{{ m.body|linebreaksbr }}</p><small>{{ m.created|date:"j M, g:i a" }}</small>
+        {% if m.is_new or m.unseen %}<span class="unread-flag" title="{% if m.unseen %}Aún no lo ha visto la otra persona{% else %}Mensaje nuevo para ti{% endif %}"><img src="{% static 'img/unread.gif' %}" alt="" width="18" height="18"> No leído</span>{% endif %}</div>{% endif %}{% endfor %}
+    </div>
+    {% if off != 'disabled' %}
+    <form method="post" action="{% url 'send_message' item.pk %}" class="reply">{% csrf_token %}
+      <textarea name="body" rows="2" maxlength="2000" required placeholder="Responder…"></textarea>
+      <button class="btn">Enviar</button></form>
+    {% endif %}
+  </div>
+  {% endfor %}{% endif %}
+
+  {% if is_owner %}
+    {% if waiting and off != 'disabled' %}<h3>♥ Interesados sin conversación</h3>
+      {% for i in waiting %}<details class="thread"><summary>{{ i.identity.name|default:"Alguien" }} <span class="muted">· {{ i.created|date:"j M" }}</span></summary>
+        <form method="post" action="{% url 'send_message' item.pk %}" class="reply">{% csrf_token %}
+          <input type="hidden" name="with" value="{{ i.identity.pk }}">
+          <textarea name="body" rows="2" maxlength="2000" required placeholder="Escríbele a {{ i.identity.name }}…"></textarea><button class="btn">Enviar</button></form></details>{% endfor %}
+    {% endif %}
+    {% if not threads and not waiting %}<p class="empty-s">Aún nadie te ha escrito ni ha guardado este artículo.</p>{% endif %}
+  {% elif not threads %}
+    {% if off != 'disabled' %}<form method="post" action="{% url 'send_message' item.pk %}" class="form">{% csrf_token %}{{ form.as_p }}<button class="btn block">Enviar mensaje</button></form>
+    {% else %}<p class="empty-s">No hubo mensajes en este artículo.</p>{% endif %}
+  {% endif %}
+</section>{% endif %}
+
+{% if is_owner %}{% for c in threads %}
+<dialog class="tdlg" id="dlg-c{{ c.pk }}" data-chip="c{{ c.pk }}" data-read-url="{% url 'mark_read' item.pk c.pk %}" data-csrf="{{ csrf_token }}" aria-labelledby="dt-{{ c.pk }}">
+  <header class="tdlg-h">
+    <div><h3 id="dt-{{ c.pk }}">💬 {{ c.other.name|default:"Alguien" }}</h3><small>{{ item.title }} · 🔒 privado</small></div>
+    <button type="button" class="x" data-close aria-label="Cerrar conversación">✕</button>
+  </header>
+  <div class="bubbles">
+    {% for m in c.msgs %}{% if m.is_system %}<div class="sysmsg {% if m.is_new %}fresh{% endif %}">ℹ️ {{ m.body }} · <small>{{ m.created|date:"j M, g:i a" }}</small>{% if m.is_new %} <span class="unread-flag"><img src="{% static 'img/unread.gif' %}" alt="" width="18" height="18"> No leído</span>{% endif %}</div>
+    {% else %}<div class="bubble {% if m.mine %}mine{% else %}theirs{% endif %} {% if m.is_new %}fresh{% endif %}">
+      <p>{{ m.body|linebreaksbr }}</p><small>{{ m.created|date:"j M, g:i a" }}</small>
+      {% if m.is_new or m.unseen %}<span class="unread-flag" title="{% if m.unseen %}Aún no lo ha visto la otra persona{% else %}Mensaje nuevo para ti{% endif %}"><img src="{% static 'img/unread.gif' %}" alt="" width="18" height="18"> No leído</span>{% endif %}</div>{% endif %}{% endfor %}
+  </div>
+  {% if off != 'disabled' %}
+  <form method="post" action="{% url 'send_message' item.pk %}" class="reply">{% csrf_token %}
+    {% if is_owner %}<input type="hidden" name="conversation" value="{{ c.pk }}">{% endif %}
+    <textarea name="body" rows="2" maxlength="2000" {% if not is_owner %}required{% endif %} placeholder="Responder…"></textarea>
+    {% if is_owner %}{% include "marketplace/_status_checks.html" %}{% endif %}
+    <button class="btn">{% if is_owner %}Responder{% else %}Enviar{% endif %}</button></form>
+  {% else %}<p class="offnote">🚫 Conversación cerrada: el artículo está deshabilitado.</p>{% endif %}
+</dialog>
+{% endfor %}{% endif %}
+{% endwith %}
+
+<script>
+document.querySelectorAll('form.js-cancel').forEach(f => f.addEventListener('submit', e => {
+  if (!confirm('¿Cancelar este artículo?\n\nNo se borra nada, pero dejará de verlo todo el mundo (incluido quien lo publicó). Solo tú podrás verlo y restaurarlo.')) e.preventDefault();
+}));
+</script>
+<script>
+(() => {
+  const head = document.getElementById('itemhead'), bar = document.getElementById('minibar');
+  const up = () => window.scrollTo({top: 0, behavior: 'smooth'});
+
+  // 1) Franja fija: al bajar, la sección de la foto se reduce y deja el espacio a los mensajes.
+  // Se observa SOLO la sección de la foto: en cuanto sale por arriba, queda su versión reducida fija.
+  const pic = head.querySelector('.gallery, .noimg') || head;
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([en]) => bar.classList.toggle('show', !en.isIntersecting && en.boundingClientRect.top < 0),
+      {rootMargin: '-64px 0px 0px 0px'}).observe(pic);
+  }
+  const row = bar.querySelector('.mini-row');
+  row.addEventListener('click', up);
+  row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); up(); } });
+
+  // 2) Conversaciones en modal: se abre y la vista salta al mensaje no leído MÁS ANTIGUO (o al último si no hay).
+  function bumpHeader(d) {
+    const n = document.getElementById('hdr-n'); if (!n) return;
+    const v = Math.max(0, (parseInt(n.textContent, 10) || 0) + d); n.textContent = v;
+    if (!v) n.closest('.unread').remove();
+  }
+  async function markRead(dlg) {
+    if (!dlg.querySelector('.fresh')) return;                     // nada nuevo que marcar
+    try {
+      const r = await fetch(dlg.dataset.readUrl, {method: 'POST', headers: {'X-CSRFToken': dlg.dataset.csrf, 'X-Requested-With': 'fetch'}, credentials: 'same-origin'});
+      if (!r.ok) return;
+      const chips = [...document.querySelectorAll('.chip-p[data-chip="' + dlg.dataset.chip + '"]')];
+      const n = chips.length ? (parseInt(chips[0].dataset.unread, 10) || 0) : 0;
+      chips.forEach(ch => { ch.dataset.unread = 0; const b = ch.querySelector('.newbadge'); if (b) b.remove(); });
+      bumpHeader(-n);
+    } catch (e) { /* si falla, se reintenta al abrir otra vez */ }
+  }
+  function openThread(id) {
+    const dlg = document.getElementById(id); if (!dlg) return;
+    if (!dlg.open) dlg.showModal();
+    const box = dlg.querySelector('.bubbles'), first = box.querySelector('.fresh');
+    requestAnimationFrame(() => {
+      if (first) box.scrollTo({top: Math.max(0, first.offsetTop - 10), behavior: 'smooth'});
+      else box.scrollTop = box.scrollHeight;
+    });
+    markRead(dlg);
+  }
+  document.addEventListener('click', e => {
+    const o = e.target.closest('[data-open]'); if (o) { openThread(o.dataset.open); return; }
+    if (e.target.closest('[data-close]')) { e.target.closest('dialog').close(); return; }
+    if (e.target.matches && e.target.matches('dialog.tdlg')) e.target.close();   // clic en el fondo
+  });
+  const m = location.hash.match(/^#c(\d+)$/); if (m) openThread('dlg-c' + m[1]);  // tras enviar un mensaje, se reabre
+
+  // 2b) Interesado: la conversación va ABIERTA en la página (sin modal ni plegado).
+  //     Baja al mensaje no leído más antiguo (o al último si acabas de enviar uno) y se marca leída al verla.
+  const inl = document.querySelector('.thread-inline');
+  if (inl) {
+    const fresh = inl.querySelector('.fresh'), list = inl.querySelector('.bubbles');
+    const markInline = async () => {
+      const n = inl.querySelectorAll('.fresh').length; if (!n) return;
+      try {
+        const r = await fetch(inl.dataset.readUrl, {method: 'POST', headers: {'X-CSRFToken': inl.dataset.csrf, 'X-Requested-With': 'fetch'}, credentials: 'same-origin'});
+        if (r.ok) bumpHeader(-n);
+      } catch (e) { /* se reintenta en la próxima visita */ }
+    };
+    if (fresh && 'IntersectionObserver' in window) {
+      const io = new IntersectionObserver(([en]) => { if (en.isIntersecting) { io.disconnect(); markInline(); } }, {threshold: 0.6});
+      io.observe(fresh);
+    } else if (fresh) { markInline(); }
+    const target = (location.hash === '#' + inl.id) ? list.lastElementChild : fresh;
+    if (target) setTimeout(() => target.scrollIntoView({block: 'center', behavior: 'smooth'}), 250);
+  }
+
+  // 3) Deshabilitar es definitivo para el dueño: pedir confirmación.
+  document.addEventListener('submit', e => {
+    const r = e.target.querySelector && e.target.querySelector('input[name=status][value=disabled]');
+    if (r && r.checked && !r.defaultChecked &&
+        !confirm('Al deshabilitar este artículo ya no podrás recibir mensajes ni cambiar su estado. Solo el administrador podrá reactivarlo. ¿Continuar?'))
+      e.preventDefault();
+  });
+})();
+</script>
+{% endblock %}

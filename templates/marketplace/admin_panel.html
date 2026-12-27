@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Administrador{% endblock %}
+{% block content %}
+<h1>⚙️ Administrador</h1>
+<div class="adm-stats">
+  <div class="{% if pending %}warn{% endif %}"><b>{{ pending|length }}</b>🔍 por aprobar</div>
+  <div><b>{{ n_approved }}</b>aprobados</div>
+  <a href="{% url 'item_list' %}?ver=cancelados" class="stat-link"><div><b>{{ cancelled|length }}</b>⛔ cancelados</div></a>
+  <div><b>{{ n_disabled }}</b>deshabilitados</div>
+  <div><b>{{ n_users }}</b>usuarios</div>
+</div>
+
+<h2>🔍 Pendientes de aprobar</h2>
+{% if pending %}<ul class="adm-list">{% for i in pending %}
+  <li class="adm-user"><div class="u-top"><a href="{{ i.get_absolute_url }}"><b>{{ i.title }}</b></a><span class="muted">{{ i.created|date:"j M, g:i a" }}</span></div>
+    <div class="muted">{{ i.category }} · {{ i.area }} · por <b>{{ i.owner.name|default:"(sin nombre)" }}</b></div>
+    <div class="row2"><a class="btn alt mini" href="{{ i.get_absolute_url }}">Revisar</a>
+      <form method="post" action="{% url 'item_approve' i.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'admin_panel' %}"><button class="btn mini">✔ Aprobar</button></form></div></li>
+{% endfor %}</ul>{% else %}<p class="empty-s">No hay nada pendiente. 🎉</p>{% endif %}
+
+<h2>🔑 Usuarios y llaves</h2>
+<form method="post" action="{% url 'admin_new_key' %}" class="adm-new">{% csrf_token %}
+  <label for="newname"><b>＋ Crear una llave nueva</b></label>
+  <div class="row2"><input id="newname" name="name" maxlength="60" required placeholder="Nombre de la persona" autocomplete="off">
+    <button class="btn mini">Crear llave</button></div>
+  <p class="muted">Se genera una llave única. Entrégasela a esa persona (que la pegue en «Mi llave»). El nombre solo lo podrás cambiar tú.</p>
+</form>
+<p class="adm-warn"><b>Cuidado:</b> quien tenga una llave puede actuar como esa persona y leer sus mensajes privados. Las llaves están ocultas; muéstralas solo cuando las necesites y no las compartas.</p>
+<ul class="adm-list">{% for u in users %}
+  <li class="adm-user{% if nueva == u.pk|stringformat:"s" %} is-new{% endif %}" id="u{{ u.pk }}">
+    <div class="u-top"><b>{{ u.name|default:"(sin nombre)" }}</b><span class="muted">desde {{ u.created|date:"j M Y" }}</span></div>
+    <div class="muted">{{ u.n_items }} artículo{{ u.n_items|pluralize }}{% if u.n_pending %} (<b>{{ u.n_pending }} pendiente{{ u.n_pending|pluralize }}</b>){% endif %} · {{ u.n_interests }} ♥ · {{ u.n_convs }} {% if u.n_convs == 1 %}conversación{% else %}conversaciones{% endif %}</div>
+    <div class="row2">
+      <code class="key" data-key="{{ u.key }}">{% if nueva == u.pk|stringformat:"s" %}{{ u.key }}{% else %}••••-••••-••••-••••{% endif %}</code>
+      <button type="button" class="btn alt mini js-show">{% if nueva == u.pk|stringformat:"s" %}Ocultar{% else %}Mostrar{% endif %}</button>
+      <button type="button" class="btn alt mini js-copy">Copiar</button>
+      <button type="button" class="btn alt mini js-change" data-url="{% url 'admin_change_key' u.pk %}" data-name="{{ u.name|default:"(sin nombre)" }}">🔄 Cambiar llave</button>
+      <a class="btn alt mini" href="{% url 'admin:marketplace_identity_change' u.pk %}">Editar nombre</a>
+    </div>
+  </li>
+{% empty %}<li class="empty-s">Todavía no hay usuarios.</li>{% endfor %}</ul>
+<dialog id="chg-dlg" class="dlg" aria-labelledby="chg-t">
+  <h2 id="chg-t">🔄 Cambiar la llave</h2>
+  <p class="plain">Vas a cambiar la llave de <b id="chg-name"></b>.</p>
+  <p class="adm-warn" style="margin:8px 0">La llave actual <b>dejará de funcionar de inmediato</b>. Esa persona perderá el acceso desde su navegador hasta que entre con la llave nueva, que tendrás que entregarle. Sus artículos, mensajes y corazones se conservan.</p>
+  <p class="plain"><b>¿Estás seguro?</b></p>
+  <p id="chg-err" class="adm-warn" hidden></p>
+  <div class="row2" style="justify-content:flex-end">
+    <button type="button" class="btn alt" id="chg-no">Cancelar</button>
+    <button type="button" class="btn" id="chg-yes" style="background:#b3261e">Sí, cambiar llave</button>
+  </div>
+</dialog>
+<script>
+{
+  const dlg = document.getElementById('chg-dlg'), err = document.getElementById('chg-err');
+  const csrf = '{{ csrf_token }}';
+  let target = null;
+  document.querySelectorAll('.js-change').forEach(b => b.addEventListener('click', () => {
+    target = b; err.hidden = true;
+    document.getElementById('chg-name').textContent = b.dataset.name;
+    dlg.showModal();
+  }));
+  document.getElementById('chg-no').addEventListener('click', () => dlg.close());
+  document.getElementById('chg-yes').addEventListener('click', async () => {
+    const yes = document.getElementById('chg-yes'); yes.disabled = true;
+    try {
+      const r = await fetch(target.dataset.url, {method: 'POST', headers: {'X-CSRFToken': csrf, 'X-Requested-With': 'fetch'}});
+      const j = await r.json();
+      if (!r.ok || !j.ok) throw new Error(j.error || 'No se pudo cambiar la llave.');
+      const li = target.closest('.adm-user'), code = li.querySelector('code.key');
+      code.dataset.key = j.key; code.textContent = j.key;          // la página muestra ya la llave nueva
+      li.querySelector('.js-show').textContent = 'Ocultar';
+      li.classList.add('is-new'); li.scrollIntoView({block: 'center', behavior: 'smooth'});
+      dlg.close();
+    } catch (e) { err.textContent = e.message; err.hidden = false; }
+    yes.disabled = false;
+  });
+}
+document.querySelectorAll('.adm-user').forEach(li => {
+  const code = li.querySelector('code.key'); if (!code) return;
+  const show = li.querySelector('.js-show'), copy = li.querySelector('.js-copy');
+  show.addEventListener('click', () => {
+    const hidden = code.textContent.includes('•');
+    code.textContent = hidden ? code.dataset.key : '••••-••••-••••-••••';
+    show.textContent = hidden ? 'Ocultar' : 'Mostrar';
+  });
+  copy.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(code.dataset.key); copy.textContent = '¡Copiada!'; }
+    catch (e) { code.textContent = code.dataset.key; show.textContent = 'Ocultar'; copy.textContent = 'Selecciónala'; }
+    setTimeout(() => copy.textContent = 'Copiar', 1800);
+  });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,121 @@
+{% load static %}<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#16a37a">
+<title>{% block title %}Tampa GiveAway{% endblock %}</title>
+{% if request.identity %}<meta name="tga-key" content="{{ request.identity.key }}">{% endif %}
+<link rel="stylesheet" href="{% static 'css/site.css' %}"></head>
+<body data-page="{{ request.resolver_match.url_name }}" data-share-base="{{ share_base }}">
+<header class="top"><div class="wrap bar">
+  <a class="brand" href="{% url 'item_list' %}"><span class="logo">🎁</span><span class="brand-t"> <span class="b1">Tampa </span>GiveAway</span></a>
+  <div class="hdr-actions">
+    <button type="button" class="hbtn" id="share-btn" aria-label="Compartir esta página" title="Compartir esta página"><span aria-hidden="true">🔗</span><span class="hl">Compartir</span></button>
+    <a class="hbtn admin" href="{% url 'admin:index' %}" rel="nofollow" aria-label="Administrador" title="Administrador">⚙</a>
+    <a class="keybtn" href="{% url 'identity' %}">🔑 {% if request.identity.name %}{{ request.identity.name }}{% else %}Mi llave{% endif %}</a>
+    {% if unread_total %}<a class="unread" href="{% url 'item_detail' unread_first %}#chat" aria-label="Mensajes no leídos" title="Mensajes no leídos"><img src="{% static 'img/unread.gif' %}" alt="" width="22" height="22"> <b id="hdr-n">{{ unread_total }}</b></a>{% endif %}
+  </div>
+</div></header>
+<main class="wrap {% block mainclass %}{% endblock %}">
+  {% for m in messages %}<div class="flash {{ m.tags }}">{{ m }}</div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+<a class="fab" href="{% url 'item_create' %}" aria-label="Ofrecer un artículo">＋<span>Ofrecer</span></a>
+<nav class="tabs{% if request.user.is_staff %} four{% endif %}" aria-label="Principal">
+  <a href="{% url 'interested' %}" class="{% if request.resolver_match.url_name == 'interested' %}on{% endif %}"><i>♥</i>Me interesan</a>
+  <a href="{% url 'item_list' %}" class="{% if request.resolver_match.url_name == 'item_list' %}on{% endif %}"><i>🔍</i>Buscar</a>
+  <a href="{% url 'offering' %}" class="{% if request.resolver_match.url_name == 'offering' %}on{% endif %}"><i>🎁</i>Ofrezco</a>
+  {% if request.user.is_staff %}<a href="{% url 'admin_panel' %}" class="{% if request.resolver_match.url_name == 'admin_panel' %}on{% endif %}"><i>⚙️</i>Admin</a>{% endif %}
+</nav>
+
+<dialog id="profile-dlg" class="dlg">
+  <form id="profile-form" method="post" action="{% url 'profile' %}">{% csrf_token %}
+    <h2>🔑 Crea tu llave</h2>
+    <p class="muted">Para guardar este corazón necesitamos un nombre para que el dueño sepa quién eres. Los mensajes son privados. <b>Después no podrás cambiarlo</b> (solo el administrador).</p>
+    <p><label for="pf-name">Tu nombre</label><input id="pf-name" name="name" maxlength="60" required autocomplete="name"></p>
+    <div id="pf-err" class="errorlist" role="alert"></div>
+    <div class="row"><button class="btn">Guardar y continuar</button><button class="btn alt" type="button" id="pf-cancel">Cancelar</button></div>
+  </form>
+</dialog>
+<dialog id="share-dlg" class="dlg" aria-labelledby="share-title">
+  <h2 id="share-title">✅ ¡Enlace copiado!</h2>
+  <p id="share-ok">Copiamos en el portapapeles de tu navegador la dirección de esta página junto con una breve explicación.</p>
+  <p id="share-fail" class="errorlist" hidden>No pudimos copiarlo automáticamente. Selecciona el texto de abajo y cópialo.</p>
+  <blockquote id="share-preview" class="share-preview"></blockquote>
+  <p>Ya puedes pegarlo en un mensaje y enviarlo por el medio de mensajería que prefieras.</p>
+  <div class="row"><button type="button" class="btn" id="share-close">Entendido</button></div>
+</dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+<script>
+const dlg = document.getElementById('profile-dlg'); let pending = null, tt;
+function toast(html){const t=document.getElementById('toast');t.innerHTML=html;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,4000)}
+async function sendHeart(f, newKey){
+  const btn = f.querySelector('.heart-btn');
+  const r = await fetch(f.action, {method:'POST', body:new FormData(f), headers:{'X-Requested-With':'fetch'}, credentials:'same-origin'});
+  const d = await r.json();
+  if (d.need_profile) { pending = f; document.getElementById('pf-err').textContent=''; dlg.showModal(); document.getElementById('pf-name').focus(); return; }
+  if (d.blocked) { toast('🚫 Artículo deshabilitado'); return; }
+  btn.classList.toggle('on', d.on); btn.setAttribute('aria-pressed', d.on);
+  if (d.on) { btn.classList.remove('pop'); void btn.offsetWidth; btn.classList.add('pop'); }
+  if (!d.on && document.body.dataset.page === 'interested') f.closest('.card').remove();
+  toast(newKey ? '♥ Guardado. Se creó tu llave: <a href="/llave/">envíatela en un mensaje</a>' : (d.on ? '♥ Guardado en Me interesan' : 'Quitado de Me interesan'));
+}
+document.addEventListener('submit', async e => {
+  const f = e.target.closest('.js-heart');
+  if (f) { e.preventDefault(); try { await sendHeart(f) } catch (err) { f.submit() } return; }
+  if (e.target.id === 'profile-form') {
+    e.preventDefault();
+    const r = await fetch(e.target.action, {method:'POST', body:new FormData(e.target), headers:{'X-Requested-With':'fetch'}, credentials:'same-origin'});
+    const d = await r.json();
+    if (!d.ok) { document.getElementById('pf-err').textContent = Object.values(d.errors).flat().join(' '); return; }
+    dlg.close();
+    if (pending) { const p = pending; pending = null; await sendHeart(p, d.new_key); }
+  }
+});
+// Compartir: copia la dirección del sitio + una explicación sencilla y avisa en un modal
+const SHARE_INTRO = '🎁 Tampa GiveAway: un lugar para regalar lo que ya no usas y encontrar lo que necesitas, todo gratis. ' +
+  'Publica un artículo o busca algo que te sirva, y habla en privado con la otra persona. No necesitas crear cuenta.';
+// Dirección completa CON puerto: la fijada en SHARE_BASE_URL (p. ej. http://192.168.1.172:8001) o, si no hay,
+// la misma con la que se abrió la página (protocolo + host + puerto).
+function shareUrl() {
+  const base = document.body.dataset.shareBase;
+  if (base) return base + '/';
+  return location.protocol + '//' + location.hostname + (location.port ? ':' + location.port : '') + '/';
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) { /* sin permiso o sin https: plan B */ }
+  const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0;top:0';
+  document.body.appendChild(ta); ta.select(); let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) {} ta.remove(); return ok;
+}
+const escHtml = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+// Copia texto plano + HTML con un enlace real: al pegar en un correo/documento queda clicable;
+// en los chats, el texto plano lleva la dirección completa (con puerto) en su propia línea para que se vuelva enlace.
+async function copyShare(text, html) {
+  try {
+    if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+      await navigator.clipboard.write([new ClipboardItem({
+        'text/plain': new Blob([text], {type: 'text/plain'}), 'text/html': new Blob([html], {type: 'text/html'})})]);
+      return true;
+    }
+  } catch (e) { /* sin permiso: plan B */ }
+  return copyText(text);
+}
+document.getElementById('share-btn').addEventListener('click', async () => {
+  const url = shareUrl();
+  const text = SHARE_INTRO + '\n\n' + url;
+  const html = '<p>' + escHtml(SHARE_INTRO) + '</p><p><a href="' + escHtml(url) + '">' + escHtml(url) + '</a></p>';
+  const ok = await copyShare(text, html), box = document.getElementById('share-preview');
+  const a = document.createElement('a'); a.href = url; a.textContent = url; a.target = '_blank'; a.rel = 'noopener'; a.className = 'share-link';
+  box.replaceChildren(document.createTextNode(SHARE_INTRO), document.createElement('br'), document.createElement('br'), a);
+  document.getElementById('share-title').textContent = ok ? '✅ ¡Enlace copiado!' : 'Copia este texto';
+  document.getElementById('share-ok').hidden = !ok; document.getElementById('share-fail').hidden = ok;
+  document.getElementById('share-dlg').showModal();
+  if (!ok) { const r = document.createRange(); r.selectNodeContents(box); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+});
+document.getElementById('share-close').onclick = () => document.getElementById('share-dlg').close();
+document.getElementById('share-dlg').addEventListener('click', e => { if (e.target.id === 'share-dlg') e.target.close(); });
+document.getElementById('pf-cancel').onclick = () => { pending = null; dlg.close(); };
+</script>
+<script src="{% static 'js/keep.js' %}" defer></script>
+</body></html>
+

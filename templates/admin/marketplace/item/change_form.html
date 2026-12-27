@@ -1,0 +1,10 @@
+{% extends "admin/change_form.html" %}
+{% block submit_buttons_bottom %}
+{% if original and not original.approved %}
+<div class="submit-row" style="background:#fff7e0;border:1px solid #f0c75e">
+  <input type="submit" name="_approve" value="✔ Aprobar publicación" style="background:#2e8b57;font-weight:700">
+  <span style="margin-left:10px">🔍 Pendiente: solo su dueño lo ve. Al aprobarlo aparece en la búsqueda.</span>
+</div>
+{% endif %}
+{{ block.super }}
+{% endblock %}

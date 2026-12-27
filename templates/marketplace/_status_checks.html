@@ -1,0 +1,3 @@
+<fieldset class="st-checks"><legend>Estado del artículo</legend>
+{% for v, l in item.Status.choices %}<label class="st-check st-{{ v }}"><input type="radio" name="status" value="{{ v }}" {% if item.status == v %}checked{% endif %}><span class="box" aria-hidden="true">✓</span><span class="lbl">{{ l }}</span></label>{% endfor %}
+</fieldset>
