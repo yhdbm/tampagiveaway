@@ -96,6 +96,20 @@ def _login_to_panel(request, extra_context=None):
 
 admin.site.login = _login_to_panel
 
+_django_logout = admin.site.logout
+
+
+def _logout_to_main(request, extra_context=None):
+    """Al cerrar sesión el administrador vuelve a la vista principal."""
+    response = _django_logout(request, extra_context=extra_context)
+    if request.method == 'POST':
+        from django.shortcuts import redirect
+        return redirect('/')
+    return response
+
+
+admin.site.logout = _logout_to_main
+
 admin.site.register(Category)
 admin.site.register(Interest)
 

@@ -2,6 +2,7 @@
 {% block title %}Administrador{% endblock %}
 {% block content %}
 <h1>⚙️ Administrador</h1>
+<form method="post" action="{% url 'admin:logout' %}" style="margin:0 0 10px">{% csrf_token %}<button class="btn alt mini">Cerrar sesión</button></form>
 <div class="adm-stats">
   <div class="{% if pending %}warn{% endif %}"><b>{{ pending|length }}</b>🔍 por aprobar</div>
   <div><b>{{ n_approved }}</b>aprobados</div>
