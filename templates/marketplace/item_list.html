@@ -4,7 +4,7 @@
 {% if admin_mode %}<div class="adminbar" role="tablist" aria-label="Vista de administrador">
   <span class="muted">⚙ Administrador:</span>
   <a class="chip {% if ver == 'pendientes' %}on{% endif %}" href="?ver=pendientes">🔍 Pendientes ({{ pending_n }})</a>
-  <a class="chip {% if ver == 'todos' %}on{% endif %}" href="?ver=todos">Todos</a>
+  <a class="chip {% if ver == 'todos' %}on{% endif %}" href="?ver=todos">Todos ({{ all_n }})</a>
   <a class="chip {% if ver == 'cancelados' %}on{% endif %}" href="?ver=cancelados">⛔ Cancelados ({{ cancelled_n }})</a>
 </div>{% endif %}
 <form method="get" class="filters">

@@ -76,12 +76,13 @@ def safe_next(request, value, default):
 def item_list(request):
     admin_mode = is_admin(request)
     ver = ''
-    pending_n = cancelled_n = 0
+    pending_n = cancelled_n = all_n = 0
     if admin_mode:
-        # El administrador ve todo; por defecto, lo que está pendiente de aprobar
-        ver = request.GET.get('ver') if request.GET.get('ver') in ('todos', 'cancelados') else 'pendientes'
+        # El administrador ve todo (sin cancelados) por defecto
+        ver = request.GET.get('ver') if request.GET.get('ver') in ('pendientes', 'cancelados') else 'todos'
         pending_n = Item.objects.filter(approved=False, cancelled=False).count()
         cancelled_n = Item.objects.filter(cancelled=True).count()
+        all_n = Item.objects.filter(cancelled=False).count()
         if ver == 'pendientes':
             items = ITEMS.filter(approved=False, cancelled=False)
         elif ver == 'cancelados':
@@ -105,7 +106,7 @@ def item_list(request):
     return render(request, 'marketplace/item_list.html', {
         'items': items, 'categories': Category.objects.all(), 'q': q, 'cat': cat,
         'solo': solo, 'interested_ids': interested_ids(request),
-        'admin_mode': admin_mode, 'ver': ver, 'pending_n': pending_n, 'cancelled_n': cancelled_n})
+        'admin_mode': admin_mode, 'ver': ver, 'pending_n': pending_n, 'cancelled_n': cancelled_n, 'all_n': all_n})
 
 
 def admin_panel(request):

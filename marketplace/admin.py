@@ -79,6 +79,19 @@ class IdentityAdmin(admin.ModelAdmin):
     search_fields = ('name',)
 
 
+_django_login = admin.site.login
+
+
+def _login_to_panel(request, extra_context=None):
+    """Tras iniciar sesión el administrador va directo al panel (salvo que venga con un destino propio)."""
+    extra = dict(extra_context or {})
+    if 'next' not in request.GET and 'next' not in request.POST:
+        extra['next'] = '/administrador/'
+    return _django_login(request, extra_context=extra)
+
+
+admin.site.login = _login_to_panel
+
 admin.site.register(Category)
 admin.site.register(Interest)
 

@@ -18,7 +18,8 @@
       <form method="post" action="{% url 'item_approve' i.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'admin_panel' %}"><button class="btn mini">✔ Aprobar</button></form></div></li>
 {% endfor %}</ul>{% else %}<p class="empty-s">No hay nada pendiente. 🎉</p>{% endif %}
 
-<h2>🔑 Usuarios y llaves</h2>
+<details class="adm-users"{% if nueva %} open{% endif %}>
+<summary><h2 style="display:inline">🔑 Usuarios y llaves ({{ users|length }})</h2></summary>
 <form method="post" action="{% url 'admin_new_key' %}" class="adm-new">{% csrf_token %}
   <label for="newname"><b>＋ Crear una llave nueva</b></label>
   <div class="row2"><input id="newname" name="name" maxlength="60" required placeholder="Nombre de la persona" autocomplete="off">
@@ -39,6 +40,7 @@
     </div>
   </li>
 {% empty %}<li class="empty-s">Todavía no hay usuarios.</li>{% endfor %}</ul>
+</details>
 <dialog id="chg-dlg" class="dlg" aria-labelledby="chg-t">
   <h2 id="chg-t">🔄 Cambiar la llave</h2>
   <p class="plain">Vas a cambiar la llave de <b id="chg-name"></b>.</p>
