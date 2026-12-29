@@ -83,11 +83,15 @@ _django_login = admin.site.login
 
 
 def _login_to_panel(request, extra_context=None):
-    """Tras iniciar sesión el administrador va directo al panel (salvo que venga con un destino propio)."""
+    """Tras iniciar sesión el administrador va a la vista principal (salvo que venga con un destino propio
+    distinto del índice de Django admin)."""
     extra = dict(extra_context or {})
-    if 'next' not in request.GET and 'next' not in request.POST:
-        extra['next'] = '/administrador/'
-    return _django_login(request, extra_context=extra)
+    if request.GET.get('next') in (None, '/admin/') and request.POST.get('next') in (None, '/admin/'):
+        extra['next'] = '/'
+    response = _django_login(request, extra_context=extra)
+    if request.method == 'POST' and response.status_code == 302 and response['Location'] == '/admin/':
+        response['Location'] = '/'
+    return response
 
 
 admin.site.login = _login_to_panel

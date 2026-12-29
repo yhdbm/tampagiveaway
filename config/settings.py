@@ -186,5 +186,6 @@ MEDIA_URL = '/media/'
 MEDIA_ROOT = DATA_DIR / 'media'
 
 STATICFILES_DIRS = [BASE_DIR / 'static']
+LOGIN_REDIRECT_URL = '/'
 
 
